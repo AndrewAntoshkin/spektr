@@ -1,26 +1,43 @@
 import React, {
   useCallback,
   useEffect,
+  useMemo,
   useRef,
   useState,
 } from "react";
 import { createPortal } from "react-dom";
 import { computeSpecs, type ElementSpecs } from "./compute-specs";
 import { Overlay } from "./overlay";
+import { buildTokenIndex, discoverDocumentTokens, type TokenIndex } from "./tokens";
 
 export interface SpektrProps {
   children: React.ReactNode;
   /** Enable/disable the overlay. Default: true */
   enabled?: boolean;
+  /** Optional map of CSS token names to values (auto-discovers `:root` custom properties if omitted) */
+  tokens?: Record<string, string>;
+  /** Highlight computed values that do not match any known design token. Default: false */
+  highlightDrift?: boolean;
 }
 
-export function Spektr({ children, enabled = true }: SpektrProps) {
+export function Spektr({ children, enabled = true, tokens, highlightDrift = false }: SpektrProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const [active, setActive] = useState(false);
   const [target, setTarget] = useState<Element | null>(null);
   const [specs, setSpecs] = useState<ElementSpecs | null>(null);
   const [pinned, setPinned] = useState(false);
+  const [discoveredTokens, setDiscoveredTokens] = useState<TokenIndex | null>(null);
   const lastMousePos = useRef<{ x: number; y: number } | null>(null);
+
+  const explicitIndex = useMemo(() => (tokens ? buildTokenIndex(tokens) : null), [tokens]);
+  const tokenIndex = explicitIndex ?? discoveredTokens;
+
+  useEffect(() => {
+    if (!enabled || explicitIndex) return;
+    if (typeof document !== "undefined") {
+      setDiscoveredTokens(discoverDocumentTokens(document));
+    }
+  }, [enabled, explicitIndex]);
 
   const inspect = useCallback(
     (x: number, y: number) => {
@@ -76,11 +93,16 @@ export function Spektr({ children, enabled = true }: SpektrProps) {
     [enabled, target]
   );
 
-  // When Alt is pressed while mouse is stationary, start inspecting
   useEffect(() => {
     if (!enabled) return;
 
     const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && pinned) {
+        setPinned(false);
+        setTarget(null);
+        setSpecs(null);
+        return;
+      }
       if (e.key === "Alt" && lastMousePos.current) {
         setActive(true);
         inspect(lastMousePos.current.x, lastMousePos.current.y);
@@ -104,7 +126,6 @@ export function Spektr({ children, enabled = true }: SpektrProps) {
     };
   }, [enabled, pinned, inspect]);
 
-  // Handle mouse leaving the window
   const handleMouseLeave = useCallback(() => {
     setActive(false);
     lastMousePos.current = null;
@@ -151,7 +172,7 @@ export function Spektr({ children, enabled = true }: SpektrProps) {
               zIndex: 2147483646,
             }}
           >
-            <Overlay specs={specs} target={target} />
+            <Overlay specs={specs} target={target} tokenIndex={tokenIndex} highlightDrift={highlightDrift} />
             {pinned && (
               <div
                 style={{
@@ -169,7 +190,7 @@ export function Spektr({ children, enabled = true }: SpektrProps) {
                   zIndex: 2147483647,
                 }}
               >
-                Pinned — Alt+click to unpin
+                Pinned — Alt+click or Esc to unpin
               </div>
             )}
           </div>,

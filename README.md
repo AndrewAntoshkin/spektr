@@ -1,106 +1,49 @@
 # Spektr
 
-Design spec overlay for React. Hold Alt and hover any element to inspect spacing, typography, and colors — like Figma Inspect, but in the browser.
+Token-aware design spec overlay for React. Hold `Alt` and hover any element to inspect box spacing, typography, colors, **matched design tokens**, and **live WCAG contrast** — like Figma Inspect directly inside your app.
 
-## Installation
+## Features
+
+- **Box model & spacing overlay:** visual padding/margin guides + dimensions on `Alt+hover`, pin with `Alt+click`, unpin with `Esc`.
+- **Automatic CSS token discovery:** reads `:root` custom properties from your stylesheets (or pass an explicit `tokens` map) and shows matched token names (`--color-primary`, `--radius-md`, `--text-base`) right next to computed values.
+- **Drift highlighting (`highlightDrift`):** flags computed colors, font sizes, gaps, and radii that don't match any design token.
+- **Live WCAG contrast:** displays exact contrast ratio and AA/AAA/Fail badge whenever text and background colors are present.
+
+## Install
 
 ```bash
 npm i @andrewaitken/spektr
 ```
 
-Requires **React 18+**.
-
 ## Usage
 
-Wrap your app (or any section) with `<Spektr>`:
-
 ```tsx
-import { Spektr } from '@andrewaitken/spektr';
+import { Spektr } from "@andrewaitken/spektr";
 
-function App() {
+export function App() {
   return (
-    <Spektr>
+    <Spektr enabled={import.meta.env.DEV} highlightDrift>
       <YourApp />
     </Spektr>
   );
 }
 ```
 
-Then hold **Alt** and hover any element.
-
-### What you see
-
-- **Blue outline** — element boundary with dimensions
-- **Green overlay** — padding areas
-- **Orange overlay** — margin areas
-- **Spec tooltip** — typography (font, size, weight, line-height, color), spacing (padding, margin, gap), visual properties (background, border-radius, shadow), and layout info
-
-### Pin inspections
-
-**Alt+click** on any element to pin the overlay. **Alt+click** again to unpin.
-
-### Development-only
+Or pass an explicit token map:
 
 ```tsx
-<Spektr enabled={process.env.NODE_ENV === 'development'}>
+<Spektr
+  highlightDrift
+  tokens={{
+    "--color-primary": "#3b82f6",
+    "--radius-md": "8px",
+    "--text-base": "16px",
+  }}
+>
   <YourApp />
 </Spektr>
 ```
 
-## Props
-
-| Prop | Type | Default | Description |
-|------|------|---------|-------------|
-| `enabled` | `boolean` | `true` | Enable/disable the overlay |
-| `children` | `ReactNode` | — | Your app content |
-
-## How it works
-
-Spektr uses `getComputedStyle()` and `getBoundingClientRect()` to read the actual rendered properties of any element. The overlay is rendered via React Portal so it doesn't interfere with your app's layout or z-index.
-
-No CSS files needed — all styles are inline.
-
-## Features
-
-- Zero dependencies (only React peer dep)
-- No CSS imports required
-- TypeScript support with full type exports
-- Portal-based overlay (no z-index conflicts)
-- Works with Alt key (Option on Mac)
-- Pin/unpin inspections
-- Responsive tooltip positioning
-- Box model visualization (padding, margin, dimensions)
-
-## Exports
-
-```tsx
-// Component
-import { Spektr } from '@andrewaitken/spektr';
-
-// Utilities (for custom integrations)
-import { computeSpecs, formatColor, formatSides, hasMeaningfulValue } from '@andrewaitken/spektr';
-
-// Types
-import type { SpektrProps, ElementSpecs, BoxSides } from '@andrewaitken/spektr';
-```
-
-## Development
-
-```bash
-git clone https://github.com/AndrewAntoshkin/spektr.git
-cd spektr
-npm install
-
-# Build the component
-npm run build
-
-# Run tests
-npm test
-
-# Demo website
-cd website && npm install && npm run dev
-```
-
 ## License
 
-MIT
+MIT · Part of the [design-system & AI tooling suite](https://antoshkin.tech/en/projects).

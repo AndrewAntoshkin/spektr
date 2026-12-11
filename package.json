@@ -1,7 +1,7 @@
 {
   "name": "@andrewaitken/spektr",
-  "version": "0.1.0",
-  "description": "Design spec overlay for React. Alt+hover any element to inspect spacing, typography, colors.",
+  "version": "0.2.0",
+  "description": "Token-aware design spec overlay for React. Alt+hover any element to inspect spacing, typography, colors, matched CSS tokens, and WCAG contrast.",
   "type": "module",
   "main": "./dist/index.cjs",
   "module": "./dist/index.js",

@@ -5,17 +5,25 @@ import {
   hasMeaningfulValue,
   formatSides,
 } from "./compute-specs";
+import {
+  type TokenIndex,
+  computeContrastRatio,
+  hasAnyTokens,
+  matchToken,
+} from "./tokens";
 
 interface OverlayProps {
   specs: ElementSpecs;
   target: Element;
+  tokenIndex?: TokenIndex | null;
+  highlightDrift?: boolean;
 }
 
 const GREEN = "rgba(34, 197, 94, 0.25)";
 const ORANGE = "rgba(251, 146, 60, 0.25)";
 const BORDER = "rgba(59, 130, 246, 0.8)";
 
-export function Overlay({ specs }: OverlayProps) {
+export function Overlay({ specs, tokenIndex = null, highlightDrift = false }: OverlayProps) {
   const { rect, padding, margin } = specs;
   const sx = window.scrollX;
   const sy = window.scrollY;
@@ -23,6 +31,14 @@ export function Overlay({ specs }: OverlayProps) {
   const bgColor = formatColor(specs.backgroundColor);
   const textColor = formatColor(specs.color);
   const tooltipPos = getPosition(specs);
+  const tokensLoaded = hasAnyTokens(tokenIndex);
+
+  const fgToken = textColor ? matchToken(textColor.hex, tokenIndex, "color") : null;
+  const bgToken = bgColor ? matchToken(bgColor.hex, tokenIndex, "color") : null;
+  const fontToken = matchToken(specs.fontSize, tokenIndex, "font");
+  const radiusToken = specs.borderRadius !== "0px" ? matchToken(specs.borderRadius, tokenIndex, "radius") : null;
+  const gapToken = specs.gap ? matchToken(specs.gap, tokenIndex, "spacing") : null;
+  const contrast = textColor && bgColor ? computeContrastRatio(textColor.hex, bgColor.hex) : null;
 
   return (
     <>
@@ -102,7 +118,7 @@ export function Overlay({ specs }: OverlayProps) {
           borderRadius: "8px",
           border: "1px solid rgba(255,255,255,0.1)",
           boxShadow: "0 8px 32px rgba(0,0,0,0.4)",
-          maxWidth: "320px",
+          maxWidth: "360px",
           zIndex: 2147483647,
           whiteSpace: "nowrap",
         }}
@@ -113,32 +129,49 @@ export function Overlay({ specs }: OverlayProps) {
         </div>
 
         <Section label="Typography">
-          <Row label="font" value={`${specs.fontSize} / ${specs.lineHeight}`} />
+          <Row label="font" value={`${specs.fontSize} / ${specs.lineHeight}`} token={fontToken} drift={highlightDrift && tokensLoaded && !fontToken} />
           <Row label="weight" value={specs.fontWeight} />
           <Row label="family" value={specs.fontFamily} />
           {textColor && (
-            <Row label="color" value={textColor.display}>
+            <Row label="color" value={textColor.display} token={fgToken} drift={highlightDrift && tokensLoaded && !fgToken}>
               <Swatch color={textColor.hex} />
+            </Row>
+          )}
+          {contrast && (
+            <Row label="wcag" value={`${contrast.ratio}:1`}>
+              <span
+                style={{
+                  fontSize: "10px",
+                  padding: "0 5px",
+                  borderRadius: "4px",
+                  background: contrast.level === "Fail" ? "rgba(248,113,113,0.18)" : "rgba(74,222,128,0.16)",
+                  color: contrast.level === "Fail" ? "#f87171" : "#4ade80",
+                }}
+              >
+                {contrast.level}
+              </span>
             </Row>
           )}
         </Section>
 
-        {(hasMeaningfulValue(padding) || hasMeaningfulValue(margin)) && (
+        {(hasMeaningfulValue(padding) || hasMeaningfulValue(margin) || specs.gap) && (
           <Section label="Spacing">
             {hasMeaningfulValue(padding) && <Row label="padding" value={formatSides(padding)} />}
             {hasMeaningfulValue(margin) && <Row label="margin" value={formatSides(margin)} />}
-            {specs.gap && <Row label="gap" value={specs.gap} />}
+            {specs.gap && <Row label="gap" value={specs.gap} token={gapToken} drift={highlightDrift && tokensLoaded && !gapToken} />}
           </Section>
         )}
 
         {(bgColor || specs.borderRadius !== "0px" || specs.boxShadow) && (
           <Section label="Visual">
             {bgColor && (
-              <Row label="bg" value={bgColor.display}>
+              <Row label="bg" value={bgColor.display} token={bgToken} drift={highlightDrift && tokensLoaded && !bgToken}>
                 <Swatch color={bgColor.hex} />
               </Row>
             )}
-            {specs.borderRadius !== "0px" && <Row label="radius" value={specs.borderRadius} />}
+            {specs.borderRadius !== "0px" && (
+              <Row label="radius" value={specs.borderRadius} token={radiusToken} drift={highlightDrift && tokensLoaded && !radiusToken} />
+            )}
             {specs.boxShadow && <Row label="shadow" value="present" />}
           </Section>
         )}
@@ -163,12 +196,34 @@ function Section({ label, children }: { label: string; children: React.ReactNode
   );
 }
 
-function Row({ label, value, children }: { label: string; value: string; children?: React.ReactNode }) {
+function Row({
+  label,
+  value,
+  token,
+  drift,
+  children,
+}: {
+  label: string;
+  value: string;
+  token?: string | null;
+  drift?: boolean;
+  children?: React.ReactNode;
+}) {
   return (
     <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
       <span style={{ color: "#a3a3a3", minWidth: "52px" }}>{label}</span>
       {children}
       <span style={{ color: "#e5e5e5" }}>{value}</span>
+      {token && (
+        <span style={{ fontSize: "10.5px", padding: "0 5px", borderRadius: "4px", background: "rgba(74,222,128,0.14)", color: "#4ade80" }}>
+          {token}
+        </span>
+      )}
+      {!token && drift && (
+        <span style={{ fontSize: "10px", padding: "0 5px", borderRadius: "4px", background: "rgba(251,191,36,0.14)", color: "#fbbf24" }}>
+          hardcoded
+        </span>
+      )}
     </div>
   );
 }
@@ -194,8 +249,8 @@ function getPosition(specs: ElementSpecs): React.CSSProperties {
   const sx = window.scrollX;
   const sy = window.scrollY;
   const gap = 10;
-  const tooltipW = 280;
-  const tooltipH = 220;
+  const tooltipW = 320;
+  const tooltipH = 240;
 
   const fitsRight = rect.right + gap + tooltipW < window.innerWidth;
   const fitsLeft = rect.left - gap - tooltipW > 0;
