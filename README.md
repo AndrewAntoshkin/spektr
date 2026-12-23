@@ -11,6 +11,8 @@ Token-aware design spec overlay for React. Hold `Alt` and hover any element to i
 
 ## Install
 
+> npm still has 0.1.0, which inspects spacing, typography and colors. The token matching, drift highlighting and contrast described above are in 0.2.0 in this repository and not yet published.
+
 ```bash
 npm i @andrewaitken/spektr
 ```
